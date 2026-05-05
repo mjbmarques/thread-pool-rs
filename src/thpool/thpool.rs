@@ -1,16 +1,17 @@
-use std::sync::atomic::{AtomicU64, Ordering};
+use crate::thpool::job::Job;
 use crate::thpool::worker::Worker;
 
 #[derive(Debug)]
-pub struct ThreadPool<F> {
-    inner: Inner<F>,
+pub struct ThreadPool {
+    inner: Inner,
 }
 
 #[derive(Debug)]
-pub struct Inner<F> {
+pub struct Inner {
     worker_capacity: u32,
     active_workers: u32,
-    workers: Vec<Worker<F>>
+    workers: Vec<Worker>,
+    jobs: Vec<Job>
 }
 
 #[derive(Debug)]
@@ -19,11 +20,9 @@ pub enum ThPoolError {
     Unknown,
 }
 
-static NEXT_WORKER_ID: AtomicU64 = AtomicU64::new(1);
+impl ThreadPool {
 
-impl<F> ThreadPool<F> {
-
-    pub fn new(worker_capacity: u32) -> ThreadPool<F> {
+    pub fn new(worker_capacity: u32) -> ThreadPool {
         Self {
             inner: Inner {
                 worker_capacity,
@@ -33,10 +32,9 @@ impl<F> ThreadPool<F> {
         }
     }
 
-    pub fn execute(&mut self, closure: F) -> Result<u64, ThPoolError>
-    where F: FnOnce() + Send + 'static {
-        let new_worker: Worker<F> = Worker::new(NEXT_WORKER_ID.fetch_add(1, Ordering::Relaxed), closure);
-        self.inner.workers.push(new_worker);
+    pub fn execute(&mut self, closure: Job) -> Result<u64, ThPoolError> {
+        let new_worker: Worker = Worker::new();
+        self.inner.jobs.push(closure);
         Ok(1)
     }
 
